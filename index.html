@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="BMX 랩타이머">
+<meta name="theme-color" content="#000000">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='36' fill='%23111'/%3E%3Ccircle cx='90' cy='95' r='50' fill='none' stroke='%23fff' stroke-width='10'/%3E%3Crect x='84' y='30' width='12' height='28' fill='%23e53'/%3E%3Cpath d='M90 95 L120 70' stroke='%23fff' stroke-width='10' stroke-linecap='round'/%3E%3C/svg%3E">
+<title>BMX 랩타이머</title>
+<style>
+  :root { --bg:#0b0b0d; --panel:#16161a; --fg:#f2f2f2; --mut:#8a8a93; --ok:#34c759; --red:#ff453a; --blue:#0a84ff; --org:#ff9f0a; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--fg); font-family:-apple-system,system-ui,"Apple SD Gothic Neo",sans-serif; overflow:hidden; }
+  #app { display:grid; height:100%; grid-template-columns: 1fr 340px; }
+  @media (orientation:portrait) { #app { grid-template-columns:1fr; grid-template-rows: 38% 62%; } }
+  #camwrap { position:relative; background:#000; overflow:hidden; }
+  video { width:100%; height:100%; object-fit:cover; display:block; }
+  #band { position:absolute; top:0; bottom:0; background:rgba(255,69,58,.35); border-left:1px solid rgba(255,69,58,.9); border-right:1px solid rgba(255,69,58,.9); pointer-events:none; }
+  #hud { position:absolute; left:8px; top:calc(8px + env(safe-area-inset-top)); display:flex; gap:8px; align-items:center; font-size:12px; }
+  #hud span { background:rgba(0,0,0,.55); padding:4px 8px; border-radius:6px; }
+  #bar { width:90px; height:8px; background:rgba(255,255,255,.25); border-radius:4px; overflow:hidden; }
+  #barfill { height:100%; width:0; background:var(--ok); }
+  #panel { background:var(--panel); display:flex; flex-direction:column; padding:10px 12px calc(10px + env(safe-area-inset-bottom)); gap:8px; min-height:0; }
+  #time { font:700 46px/1 ui-monospace,Menlo,monospace; text-align:center; letter-spacing:-1px; }
+  .row { display:flex; gap:8px; }
+  button { flex:1; border:0; border-radius:10px; padding:12px 8px; font-size:16px; font-weight:600; color:#fff; background:#2c2c31; }
+  button.start { background:var(--ok); } button.lap { background:var(--blue); } button.stop { background:var(--red); flex:.6; }
+  button.clear { background:var(--red); font-size:14px; padding:9px 8px; flex:none; width:100%; }
+  button.clear:disabled { opacity:.35; }
+  #standbyTxt { text-align:center; font-size:12px; color:var(--org); min-height:15px; }
+  button.small { font-size:12px; padding:7px 6px; font-weight:500; background:var(--org); }
+  #laps { flex:1; overflow:auto; min-height:60px; border-top:1px solid #2c2c31; border-bottom:1px solid #2c2c31; }
+  .lapitem { display:flex; align-items:center; gap:8px; padding:7px 4px; border-bottom:1px solid #222; }
+  .lapitem .n { width:26px; color:var(--mut); text-align:center; }
+  .lapitem .seg { font:700 20px ui-monospace,Menlo,monospace; }
+  .lapitem .sub { font-size:11px; color:var(--mut); }
+  .lapitem .final { color:var(--ok); } .lapitem.ign .seg { color:#666; text-decoration:line-through; }
+  .lapitem .acts { margin-left:auto; display:flex; gap:6px; }
+  .lapitem .acts button { flex:none; padding:5px 8px; font-size:12px; font-weight:500; background:#34343a; }
+  .sl { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--mut); }
+  .sl label { width:52px; flex:none; } .sl input { flex:1; } .sl output { width:36px; text-align:right; }
+  #msg { font-size:12px; color:var(--org); min-height:16px; }
+  #overlay { position:fixed; inset:0; background:rgba(0,0,0,.85); display:flex; align-items:center; justify-content:center; text-align:center; padding:24px; z-index:9; }
+  #overlay button { flex:none; padding:14px 28px; background:var(--blue); font-size:18px; margin-top:16px; }
+</style>
+</head>
+<body>
+<div id="overlay"><div>
+  <h2>BMX 랩타이머</h2>
+  <p>카메라로 결선을 지나는 피사체를 감지해<br>랩타임을 기록합니다.</p>
+  <button id="allow">카메라 시작</button>
+  <p id="err" style="color:#ff453a;font-size:13px"></p>
+</div></div>
+<div id="app">
+  <div id="camwrap">
+    <video id="v" playsinline muted autoplay></video>
+    <div id="band"></div>
+    <div id="hud"><span id="fpsTxt">- fps</span><span id="bar"><div id="barfill"></div></span></div>
+  </div>
+  <div id="panel">
+    <div id="time">0:00.000</div>
+    <div id="standbyTxt"></div>
+    <div class="row">
+      <button id="btnMain" class="start">시작 (대기)</button>
+      <button id="btnStop" class="stop" style="display:none">종료</button>
+    </div>
+    <button id="btnClear" class="clear">🗑 기록 모두 지우기</button>
+    <div id="laps"></div>
+    <div class="sl"><label>위치</label><input id="sCenter" type="range" min="5" max="95" value="50"><output id="oCenter"></output></div>
+    <div class="sl"><label>폭</label><input id="sWidth" type="range" min="2" max="30" value="6"><output id="oWidth"></output></div>
+    <div class="sl"><label>감도</label><input id="sSens" type="range" min="1" max="30" value="6"><output id="oSens"></output></div>
+    <div class="sl"><label>거리(크기)</label><input id="sExt" type="range" min="0" max="90" value="0"><output id="oExt"></output></div>
+    <div class="row"><button id="btnCal" class="small">거리 보정 (3m 지점 통과)</button></div>
+    <div id="msg"></div>
+  </div>
+</div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const video = $('v');
+const W = 320;                       // 분석용 가로 해상도(작게)
+const cv = document.createElement('canvas');
+const ctx = cv.getContext('2d', { willReadFrequently: true });
+
+// ---- 설정 ----
+const cfg = { center:.5, width:.06, sens:.06, minExt:0, minGap:1.0 };
+try { Object.assign(cfg, JSON.parse(localStorage.getItem('bmx.cfg')||'{}')); } catch(e){}
+function syncUI() {
+  $('sCenter').value = cfg.center*100; $('sWidth').value = cfg.width*100;
+  $('sSens').value = cfg.sens*100;    $('sExt').value = cfg.minExt*100;
+  $('oCenter').textContent = Math.round(cfg.center*100);
+  $('oWidth').textContent  = Math.round(cfg.width*100);
+  $('oSens').textContent   = Math.round(cfg.sens*100);
+  $('oExt').textContent    = Math.round(cfg.minExt*100)+'%';
+  const b = $('band');
+  b.style.left  = ((cfg.center - cfg.width/2)*100)+'%';
+  b.style.width = (cfg.width*100)+'%';
+  try { localStorage.setItem('bmx.cfg', JSON.stringify(cfg)); } catch(e){}
+}
+[['sCenter','center'],['sWidth','width'],['sSens','sens'],['sExt','minExt']].forEach(([id,k])=>{
+  $(id).addEventListener('input', e => { cfg[k] = e.target.value/100; syncUI(); });
+});
+syncUI();
+
+// ---- 랩 기록 (감지로는 절대 멈추지 않음) ----
+let running = false, standby = false, t0 = 0, laps = [];   // laps: {split, manual, ignored, id}
+try { laps = JSON.parse(localStorage.getItem('bmx.laps')||'[]'); } catch(e){}
+const save = () => { try { localStorage.setItem('bmx.laps', JSON.stringify(laps)); } catch(e){} };
+const fmt = t => { const ms = Math.round(t*1000); const m = Math.floor(ms/60000), s = Math.floor(ms/1000)%60, r = ms%1000;
+  return m+':'+String(s).padStart(2,'0')+'.'+String(r).padStart(3,'0'); };
+function addLap(tNow, manual=false) {
+  if (!running) return;
+  laps.push({ id: Date.now()+Math.random(), split:(tNow - t0)/1000, manual, ignored:false });
+  save(); render(); beep();
+}
+// 카메라 감지/수동 이벤트: 대기 중이면 이 순간이 0초, 진행 중이면 랩
+function trigger(tNow) {
+  if (standby) { standby = false; running = true; t0 = tNow; laps = []; save(); render(); setUI(); beep(); }
+  else if (running) addLap(tNow, false);
+}
+function setUI() {
+  const m = $('btnMain'), st = $('btnStop');
+  if (running) { m.textContent = '수동 랩'; m.className = 'lap'; st.style.display = ''; st.textContent = '종료'; }
+  else if (standby) { m.textContent = '수동 시작'; m.className = 'lap'; st.style.display = ''; st.textContent = '취소'; }
+  else { m.textContent = '시작 (대기)'; m.className = 'start'; st.style.display = 'none'; }
+  $('standbyTxt').textContent = standby ? '대기 중 · 첫 통과 때 시작' : '';
+  $('btnClear').disabled = !laps.length && !running && !standby;
+}
+function rows() {
+  let prev = 0, n = 0; const out = [];
+  for (const l of laps) {
+    if (l.ignored) { out.push({l, no:0, seg:0}); continue; }
+    n++; out.push({l, no:n, seg:l.split - prev}); prev = l.split;
+  }
+  return out;
+}
+function render() {
+  const r = rows();
+  const lastValid = [...r].reverse().find(x => x.no > 0);
+  $('laps').innerHTML = r.slice().reverse().map(x => `
+    <div class="lapitem ${x.l.ignored?'ign':''}">
+      <div class="n">${x.no>0?x.no:'×'}</div>
+      <div><div class="seg ${lastValid && x.l===lastValid.l?'final':''}">${fmt(x.l.split)}</div>
+      <div class="sub">${x.no>0?('구간 +'+fmt(x.seg)):'무시됨'}${x.l.manual?' · 수동':''}</div></div>
+      <div class="acts"><button data-ign="${x.l.id}">${x.l.ignored?'복원':'무시'}</button><button data-del="${x.l.id}">삭제</button></div>
+    </div>`).join('');
+  if (typeof setUI === 'function') setUI();
+}
+$('laps').addEventListener('click', e => {
+  const i = e.target.dataset.ign, d = e.target.dataset.del;
+  if (i) { const l = laps.find(x=>String(x.id)===i); if (l) l.ignored = !l.ignored; }
+  if (d) laps = laps.filter(x=>String(x.id)!==d);
+  if (i||d) { save(); render(); }
+});
+render();
+
+// ---- 소리 ----
+let actx; function beep() { try { actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+  const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = 1000; g.gain.value = .15;
+  o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime+.08); } catch(e){} }
+
+// ---- 버튼 ----
+$('btnMain').onclick = () => {
+  if (running) addLap(performance.now(), true);
+  else if (standby) { standby = false; running = true; t0 = performance.now(); laps = []; save(); render(); setUI(); beep(); }
+  else { laps = []; save(); standby = true; armed = false; lowFrames = 0; render(); setUI(); }
+};
+$('btnStop').onclick = () => {
+  if (running) { if (confirm('기록을 종료할까요?')) { running = false; setUI(); } }
+  else if (standby) { standby = false; setUI(); }
+};
+$('btnClear').onclick = () => {
+  if (confirm('랩타임을 모두 지울까요? 되돌릴 수 없습니다.')) {
+    laps = []; running = false; standby = false; save(); render(); setUI(); $('time').textContent = '0:00.000';
+  }
+};
+$('btnCal').onclick = () => { calibrating = true; calPeak = 0; $('msg').textContent = '3m 지점에서 피사체가 지나가세요…'; };
+setInterval(() => {
+  if (running) $('time').textContent = fmt((performance.now()-t0)/1000);
+  else if (laps.length) $('time').textContent = fmt(laps[laps.length-1].split);
+  else $('time').textContent = '0:00.000';
+}, 30);
+
+// ---- 카메라 + 감지 ----
+let prev = null, armed = true, lastTrig = -1e9, lowFrames = 0, calibrating = false, calPeak = 0;
+let fpsCount = 0, fpsT = performance.now();
+
+function analyze(tFrame) {
+  const vw = video.videoWidth, vh = video.videoHeight; if (!vw) return;
+  const H = Math.round(W*vh/vw);
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; prev = null; }
+  ctx.drawImage(video, 0, 0, W, H);
+  // 화면에 보이는 띠(object-fit: cover)에 맞춘 영상 좌표 계산
+  const cw = video.clientWidth, ch = video.clientHeight;
+  const scale = Math.max(cw/vw, ch/vh);
+  const visW = cw/scale;                       // 영상에서 보이는 가로 폭(px)
+  const offX = (vw - visW)/2;                  // 잘려나간 왼쪽
+  const xc = (offX + cfg.center*visW) / vw * W;
+  const xw = cfg.width*visW / vw * W;
+  const x0 = Math.max(0, Math.floor(xc - xw/2)), x1 = Math.min(W-1, Math.ceil(xc + xw/2));
+  const bw = Math.max(1, x1 - x0 + 1);
+  const img = ctx.getImageData(x0, 0, bw, H).data;
+  const cur = new Uint8Array(bw*H);
+  for (let i=0, j=0; i<img.length; i+=4, j++) cur[j] = (img[i]*77 + img[i+1]*150 + img[i+2]*29) >> 8;
+  const p = prev; prev = cur;
+  if (!p || p.length !== cur.length) return;
+
+  let changed = 0, first = -1, last = -1;
+  for (let r=0; r<H; r++) {
+    let hit = false;
+    for (let c=0; c<bw; c++) { const k = r*bw+c; if (Math.abs(cur[k]-p[k]) > 25) { changed++; hit = true; } }
+    if (hit) { if (first<0) first = r; last = r; }
+  }
+  const ratio = changed/cur.length;
+  const ext = first<0 ? 0 : (last-first+1)/H;
+  $('barfill').style.width = Math.min(100, ratio/Math.max(cfg.sens,.001)*100)+'%';
+
+  if (calibrating && ratio > cfg.sens) calPeak = Math.max(calPeak, ext);
+
+  if (ratio > cfg.sens && ext >= cfg.minExt) {
+    lowFrames = 0;
+    if (armed && !calibrating && (tFrame - lastTrig)/1000 >= cfg.minGap) {
+      armed = false; lastTrig = tFrame; trigger(tFrame);
+    }
+  } else if (ratio < cfg.sens*.5) {
+    if (calibrating && calPeak > 0 && lowFrames === 5) {
+      cfg.minExt = Math.min(.9, calPeak*.85); calibrating = false; calPeak = 0; syncUI();
+      $('msg').textContent = '거리 보정 완료: 크기 기준 '+Math.round(cfg.minExt*100)+'%';
+    }
+    if (++lowFrames > 5) armed = true;
+  }
+}
+
+function loop(now, meta) {
+  analyze(now);
+  if (++fpsCount && now - fpsT >= 1000) { $('fpsTxt').textContent = Math.round(fpsCount*1000/(now-fpsT))+' fps'; fpsCount = 0; fpsT = now; }
+  schedule();
+}
+function schedule() {
+  if ('requestVideoFrameCallback' in video) video.requestVideoFrameCallback(loop);
+  else requestAnimationFrame(t => loop(t));
+}
+
+async function startCam() {
+  try {
+    const tries = [
+      { audio:false, video:{ facingMode:{ideal:'environment'}, width:{ideal:1280}, height:{ideal:720}, frameRate:{ideal:120} } },
+      { audio:false, video:{ facingMode:{ideal:'environment'} } },
+      { audio:false, video:true }
+    ];
+    let stream, lastErr;
+    for (const c of tries) { try { stream = await navigator.mediaDevices.getUserMedia(c); break; } catch (e) { lastErr = e; if (e.name === 'NotAllowedError') break; } }
+    if (!stream) throw lastErr;
+    video.srcObject = stream; await video.play();
+    const tr = stream.getVideoTracks()[0], st = tr.getSettings();
+    $('msg').textContent = '카메라 ' + st.width + '×' + st.height + ' @' + Math.round(st.frameRate||0) + 'fps';
+    $('overlay').style.display = 'none';
+    try { await navigator.wakeLock.request('screen'); } catch(e){}
+    schedule();
+  } catch (e) {
+    $('err').textContent = '카메라를 열 수 없습니다: ' + e.name + ' ' + (e.message||'') +
+      (location.protocol==='http:' && location.hostname!=='localhost' ? ' (HTTPS 주소로 열어야 합니다)' : '');
+  }
+}
+$('allow').onclick = startCam;
+document.addEventListener('visibilitychange', async () => { if (!document.hidden && running) { try { await navigator.wakeLock.request('screen'); } catch(e){} } });
+</script>
+</body>
+</html>
