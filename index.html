@@ -14,8 +14,10 @@
   :root { --bg:#0b0b0d; --panel:#16161a; --fg:#f2f2f2; --mut:#8a8a93; --ok:#34c759; --red:#ff453a; --blue:#0a84ff; --org:#ff9f0a; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body { margin:0; height:100%; background:var(--bg); color:var(--fg); font-family:-apple-system,system-ui,"Apple SD Gothic Neo",sans-serif; overflow:hidden; }
-  #app { display:grid; height:100%; grid-template-columns: 1fr 340px; }
-  @media (orientation:portrait) { #app { grid-template-columns:1fr; grid-template-rows: 38% 62%; } }
+  #app { display:grid; height:100%; height:100dvh; grid-template-columns: 1fr 340px; }
+  @media (orientation:portrait) { #app { grid-template-columns:1fr; grid-template-rows: 30% 70%; } }
+  @media (display-mode:browser) { #panel { padding-bottom:calc(52px + env(safe-area-inset-bottom)); } }
+  .row, .opt, .sl, #msg, #lamps, #standbyTxt, #time, button.clear { flex:none; }
   #camwrap { position:relative; background:#000; overflow:hidden; }
   video { width:100%; height:100%; object-fit:cover; display:block; }
   #band { position:absolute; top:0; bottom:0; background:rgba(255,69,58,.35); border-left:1px solid rgba(255,69,58,.9); border-right:1px solid rgba(255,69,58,.9); pointer-events:none; }
@@ -23,23 +25,23 @@
   #hud span { background:rgba(0,0,0,.55); padding:4px 8px; border-radius:6px; }
   #bar { width:90px; height:8px; background:rgba(255,255,255,.25); border-radius:4px; overflow:hidden; }
   #barfill { height:100%; width:0; background:var(--ok); }
-  #panel { background:var(--panel); display:flex; flex-direction:column; padding:10px 12px calc(10px + env(safe-area-inset-bottom)); gap:8px; min-height:0; }
-  #time { font:700 46px/1 ui-monospace,Menlo,monospace; text-align:center; letter-spacing:-1px; }
+  #panel { background:var(--panel); display:flex; flex-direction:column; padding:8px 12px calc(14px + env(safe-area-inset-bottom)); gap:6px; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+  #time { font:700 40px/1 ui-monospace,Menlo,monospace; text-align:center; letter-spacing:-1px; }
   .row { display:flex; gap:8px; }
-  button { flex:1; border:0; border-radius:10px; padding:12px 8px; font-size:16px; font-weight:600; color:#fff; background:#2c2c31; }
+  button { flex:1; border:0; border-radius:10px; padding:10px 8px; font-size:16px; font-weight:600; color:#fff; background:#2c2c31; }
   button.start { background:var(--ok); } button.lap { background:var(--blue); } button.stop { background:var(--red); flex:.6; }
-  button.clear { background:var(--red); font-size:14px; padding:9px 8px; flex:none; width:100%; }
+  button.clear { background:var(--red); font-size:14px; padding:8px 8px; flex:none; width:100%; }
   button.clear:disabled { opacity:.35; }
   #standbyTxt { text-align:center; font-size:12px; color:var(--org); min-height:15px; }
   button.small { font-size:12px; padding:7px 6px; font-weight:500; background:var(--org); }
-  #laps { flex:1; overflow:auto; min-height:60px; border-top:1px solid #2c2c31; border-bottom:1px solid #2c2c31; }
-  .lapitem { display:flex; align-items:center; gap:8px; padding:7px 4px; border-bottom:1px solid #222; }
+  #laps { flex:1 0 150px; overflow:auto; border-top:1px solid #2c2c31; border-bottom:1px solid #2c2c31; }
+  .lapitem { display:flex; align-items:center; gap:8px; padding:3px 4px; border-bottom:1px solid #222; }
   .lapitem .n { width:26px; color:var(--mut); text-align:center; }
-  .lapitem .seg { font:700 20px ui-monospace,Menlo,monospace; }
-  .lapitem .sub { font-size:11px; color:var(--mut); }
+  .lapitem .seg { font:700 17px/1.15 ui-monospace,Menlo,monospace; }
+  .lapitem .sub { font-size:10px; line-height:1.1; color:var(--mut); }
   .lapitem .final { color:var(--ok); } .lapitem.ign .seg { color:#666; text-decoration:line-through; }
   .lapitem .acts { margin-left:auto; display:flex; gap:6px; }
-  .lapitem .acts button { flex:none; padding:5px 8px; font-size:12px; font-weight:500; background:#34343a; }
+  .lapitem .acts button { flex:none; padding:4px 8px; font-size:12px; font-weight:500; background:#34343a; }
   .sl { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--mut); }
   .sl label { width:52px; flex:none; } .sl input { flex:1; } .sl output { width:36px; text-align:right; }
   #lamps { display:none; justify-content:center; gap:10px; }
@@ -47,6 +49,11 @@
   #lamps i.on.r { background:#ff3b30; } #lamps i.on.y { background:#ffcc00; } #lamps i.on.g { background:#30d158; }
   .opt { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--mut); flex-wrap:wrap; }
   .opt select { background:#2c2c31; color:#fff; border:0; border-radius:6px; padding:4px 6px; font-size:12px; }
+  #sheet { position:fixed; left:0; right:0; bottom:0; max-height:62%; overflow-y:auto; background:rgba(22,22,26,.97); border-top:1px solid #333; border-radius:14px 14px 0 0; padding:10px 14px calc(70px + env(safe-area-inset-bottom)); display:none; flex-direction:column; gap:10px; z-index:5; }
+  #sheet.open { display:flex; }
+  .sheethead { display:flex; justify-content:space-between; align-items:center; }
+  button.gear { background:#34343a; flex:none; padding:8px 14px; font-size:14px; }
+  button.clear { width:auto !important; flex:1 !important; }
   #msg { font-size:12px; color:var(--org); min-height:16px; }
   #overlay { position:fixed; inset:0; background:rgba(0,0,0,.85); display:flex; align-items:center; justify-content:center; text-align:center; padding:24px; z-index:9; }
   #overlay button { flex:none; padding:14px 28px; background:var(--blue); font-size:18px; margin-top:16px; }
@@ -73,8 +80,14 @@
       <button id="btnMain" class="start">시작 (대기)</button>
       <button id="btnStop" class="stop" style="display:none">종료</button>
     </div>
-    <button id="btnClear" class="clear">🗑 기록 모두 지우기</button>
+    <div class="row">
+      <button id="btnSet" class="gear">⚙ 설정</button>
+      <button id="btnClear" class="clear">🗑 기록 모두 지우기</button>
+    </div>
     <div id="laps"></div>
+  </div>
+  <div id="sheet">
+    <div class="sheethead"><b>설정</b><button id="btnSetClose" class="gear">닫기</button></div>
     <div class="sl"><label>위치</label><input id="sCenter" type="range" min="5" max="95" value="50"><output id="oCenter"></output></div>
     <div class="sl"><label>폭</label><input id="sWidth" type="range" min="2" max="30" value="6"><output id="oWidth"></output></div>
     <div class="sl"><label>감도</label><input id="sSens" type="range" min="1" max="30" value="6"><output id="oSens"></output></div>
@@ -256,6 +269,8 @@ $('btnClear').onclick = () => {
     cancelGate(); laps = []; running = false; standby = false; save(); render(); setUI(); $('time').textContent = '0:00.000';
   }
 };
+$('btnSet').onclick = () => $('sheet').classList.add('open');
+$('btnSetClose').onclick = () => $('sheet').classList.remove('open');
 $('btnCal').onclick = () => { calibrating = true; calPeak = 0; $('msg').textContent = '3m 지점에서 피사체가 지나가세요…'; };
 setInterval(() => {
   if (running) $('time').textContent = fmt((performance.now()-t0)/1000);
